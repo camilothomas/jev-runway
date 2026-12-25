@@ -1,0 +1,36 @@
+# Secrets and local environment
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+
+# Generated / temp files
+data/enriched_tickets.csv
+data/*.tmp
+tmp/
+temp/
+*.log
+.DS_Store
+coverage/
+.nyc_output/
+.cache/
+.turbo/
+.vite/
+
+# Local browser verification artifacts
+.playwright-mcp/
+
+# Editor
+.idea/
+.vscode/
+*.swp

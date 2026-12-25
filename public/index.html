@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jev Runway</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="runway-lights" aria-hidden="true"></div>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Project Runway</p>
+        <h1>Jev Starter</h1>
+        <p class="lede">Typed decisions from TypeSafe Jev, served locally through OpenRouter.</p>
+      </div>
+      <div class="status-stack">
+        <div id="mode-pill" class="pill demo">Checking mode…</div>
+        <p id="model-line" class="muted">Model: —</p>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="predict" role="tab" aria-selected="true">Predict</button>
+      <button class="tab" data-tab="csv" role="tab" aria-selected="false">CSV enrich</button>
+    </nav>
+
+    <main>
+      <section id="tab-predict" class="panel">
+        <div class="grid two">
+          <form id="predict-form" class="card">
+            <h2>Ask Jev</h2>
+            <p class="muted">Pick a preset or write your own ticket. The API key stays on this local server.</p>
+            <div id="presets" class="preset-row"></div>
+            <label for="state-input">State</label>
+            <textarea id="state-input" rows="8" required placeholder="Paste a support ticket or any text Jev should judge."></textarea>
+            <label class="check">
+              <input id="force-demo" type="checkbox" />
+              Force Demo Mode for this request
+            </label>
+            <button type="submit" id="predict-btn">Run prediction</button>
+            <p id="predict-error" class="error" hidden></p>
+          </form>
+
+          <div class="card results" id="predict-results">
+            <h2>Decision</h2>
+            <p class="muted" id="predict-empty">Run a prediction to see choice probabilities, the noul gauge, and the urgency rubric.</p>
+            <div id="predict-body" hidden>
+              <div class="meta-row">
+                <span id="result-mode" class="pill"></span>
+                <span id="result-transport" class="muted"></span>
+              </div>
+              <div id="choice-block"></div>
+              <div id="noul-block"></div>
+              <div id="score-block"></div>
+              <dl class="metrics">
+                <div><dt>Confidence</dt><dd id="metric-confidence">—</dd></div>
+                <div><dt>Latency</dt><dd id="metric-latency">—</dd></div>
+                <div><dt>Tokens</dt><dd id="metric-tokens">—</dd></div>
+                <div><dt>Cost</dt><dd id="metric-cost">—</dd></div>
+              </dl>
+              <details>
+                <summary>Raw JSON</summary>
+                <pre id="raw-json"></pre>
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-csv" class="panel" hidden>
+        <div class="card">
+          <div class="csv-toolbar">
+            <div>
+              <h2>Sample tickets</h2>
+              <p class="muted">Preview <code>data/sample_tickets.csv</code>, enrich every row, then download the result.</p>
+            </div>
+            <div class="csv-actions">
+              <label class="check">
+                <input id="csv-force-demo" type="checkbox" />
+                Force Demo Mode
+              </label>
+              <button id="csv-enrich-btn" type="button">Enrich rows</button>
+              <button id="csv-download-btn" type="button" disabled>Download CSV</button>
+            </div>
+          </div>
+          <p id="csv-error" class="error" hidden></p>
+          <p id="csv-status" class="muted">Loading sample CSV…</p>
+          <div class="table-wrap">
+            <table id="csv-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Local only. <code>OPENROUTER_API_KEY</code> is read on the server and never sent to the browser.</p>
+    </footer>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
