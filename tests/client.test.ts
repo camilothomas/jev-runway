@@ -59,7 +59,7 @@ test("live mode falls back from SDK to systemone HTTP", async () => {
 });
 
 test("redactSecrets strips key-looking values", () => {
-  const redacted = redactSecrets("Authorization Bearer sk-or-abc123XYZ and OPENROUTER_API_KEY=secret");
-  assert.equal(redacted.includes("sk-or-"), false);
-  assert.equal(redacted.includes("secret"), false);
+  const redacted = redactSecrets("Authorization Bearer example-token-value and OPENROUTER_API_KEY=placeholder");
+  assert.equal(redacted.includes("example-token-value"), false);
+  assert.equal(redacted.includes("placeholder"), false);
 });
