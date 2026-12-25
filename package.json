@@ -1,0 +1,28 @@
+{
+  "name": "jev-runway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Project Runway starter for TypeSafe Jev via OpenRouter: shared SDK client, CSV enrichment CLI, and local web UI.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "csv:enrich": "tsx src/cli/csv-enrich.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@typesafe-ai/sdk": "^0.7.0",
+    "dotenv": "^18.0.10"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
