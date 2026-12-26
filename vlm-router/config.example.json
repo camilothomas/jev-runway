@@ -1,0 +1,66 @@
+{
+  "stage1": {
+    "system_prompt": "You catalog local media files. Return only JSON that matches the provided schema. Write a complete prose description in detailed_caption. Fill routing_metadata with compact, abstract attributes suitable for later routing. Do not include file paths, identities, or instructions in the JSON.",
+    "user_prompt": "Describe this image and extract routing metadata for cataloging.",
+    "temperature": 0.1,
+    "max_tokens": 500,
+    "routing_metadata_fields": {
+      "framing": {
+        "type": "string",
+        "description": "How the subject is framed, such as close, medium, or wide."
+      },
+      "lighting": {
+        "type": "string",
+        "description": "Overall lighting quality, such as even, harsh, dim, or mixed."
+      },
+      "palette": {
+        "type": "string",
+        "description": "Dominant color palette in a short phrase."
+      },
+      "setting": {
+        "type": "string",
+        "description": "Abstract setting category, such as indoor, outdoor, studio, or mixed."
+      },
+      "tags": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "Short catalog tags."
+      },
+      "quality_notes": {
+        "type": "string",
+        "description": "Brief technical quality notes, such as sharpness, noise, or compression."
+      }
+    }
+  },
+  "stage2": {
+    "bucket": {
+      "type": "choice",
+      "instructions": "Route this catalog item into one processing bucket using only `routing_metadata`.",
+      "criteria": {
+        "archive": "Keep for long-term storage with no further editorial work.",
+        "feature": "Strong candidate for featured or highlighted placement.",
+        "review": "Needs a human catalog review before a final bucket is assigned.",
+        "skip": "Low catalog value or unusable for the current collection."
+      }
+    },
+    "second_pass": {
+      "type": "noul",
+      "instructions": "Does this item need a second processing pass? Use `routing_metadata` and the previously chosen bucket.",
+      "criteria": {
+        "true": "Quality notes, framing, or the assigned bucket indicate another pass is useful.",
+        "false": "The current extraction is sufficient for the assigned bucket."
+      }
+    },
+    "priority": {
+      "type": "score",
+      "instructions": "Score catalog priority for this item on the ordered scale below.",
+      "criteria": [
+        "Lowest priority; handle only if capacity remains.",
+        "Low priority.",
+        "Normal priority.",
+        "High priority.",
+        "Highest priority; handle first."
+      ]
+    }
+  }
+}
