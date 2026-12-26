@@ -23,7 +23,9 @@ describe("pipeline", () => {
       config,
       clients: {
         stage1: createMockStage1Client(allowed),
-        stage2: createMockStage2Client(allowed, (state) => seen.push(state)),
+        stage2: createMockStage2Client(allowed, config.stage2, (state) =>
+          seen.push(state),
+        ),
       },
     });
 
@@ -39,6 +41,7 @@ describe("pipeline", () => {
     const written = JSON.parse(readFileSync(outputPath, "utf8").trim());
     assert.equal(written.source, "sample.png");
     assert.equal(written.detailed_caption, MOCK_CAPTION);
+    assert.equal(written.decisions.bucket.type, "choice");
     assert.ok(written.decisions.bucket.choice);
     assert.equal(typeof written.decisions.second_pass.noul, "number");
     assert.equal(typeof written.decisions.priority.score, "number");

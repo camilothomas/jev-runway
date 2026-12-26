@@ -34,6 +34,7 @@
   },
   "stage2": {
     "bucket": {
+      "type": "choice",
       "instructions": "Route this catalog item into one processing bucket using only `routing_metadata`.",
       "criteria": {
         "archive": "Keep for long-term storage with no further editorial work.",
@@ -43,6 +44,7 @@
       }
     },
     "second_pass": {
+      "type": "noul",
       "instructions": "Does this item need a second processing pass? Use `routing_metadata` and the previously chosen bucket.",
       "criteria": {
         "true": "Quality notes, framing, or the assigned bucket indicate another pass is useful.",
@@ -50,6 +52,7 @@
       }
     },
     "priority": {
+      "type": "score",
       "instructions": "Score catalog priority for this item on the ordered scale below.",
       "criteria": [
         "Lowest priority; handle only if capacity remains.",

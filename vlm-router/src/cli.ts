@@ -122,7 +122,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   const clients = args.dryRun
     ? {
         stage1: createMockStage1Client(allowedFields),
-        stage2: createMockStage2Client(allowedFields),
+        stage2: createMockStage2Client(allowedFields, config.stage2),
       }
     : (() => {
         const env = readRuntimeEnv();

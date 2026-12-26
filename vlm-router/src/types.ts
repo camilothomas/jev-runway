@@ -21,10 +21,11 @@ export type Stage1Extraction = {
   routing_metadata: RoutingMetadata;
 };
 
+export type JevAnswer = ChoiceAnswer | NoulAnswer | ScoreAnswer;
+
 export type Stage2State = {
   routing_metadata: RoutingMetadata;
-  bucket?: string;
-  second_pass_probability?: number;
+  previous_decisions?: Record<string, JevAnswer>;
 };
 
 export type ChoiceAnswer = {
@@ -47,11 +48,7 @@ export type ScoreAnswer = {
   confidence?: number;
 };
 
-export type JevDecisions = {
-  bucket: ChoiceAnswer;
-  second_pass: NoulAnswer;
-  priority: ScoreAnswer;
-};
+export type JevDecisions = Record<string, JevAnswer>;
 
 export type PipelineRecord = {
   source: string;
@@ -76,25 +73,29 @@ export type Stage1Config = {
 };
 
 export type ChoiceQuestionConfig = {
+  type: "choice";
   instructions: string;
   criteria: Record<string, string>;
 };
 
 export type NoulQuestionConfig = {
+  type: "noul";
   instructions: string;
   criteria?: { true?: string; false?: string };
 };
 
 export type ScoreQuestionConfig = {
+  type: "score";
   instructions: string;
   criteria: string[];
 };
 
-export type Stage2Config = {
-  bucket: ChoiceQuestionConfig;
-  second_pass: NoulQuestionConfig;
-  priority: ScoreQuestionConfig;
-};
+export type Stage2QuestionConfig =
+  | ChoiceQuestionConfig
+  | NoulQuestionConfig
+  | ScoreQuestionConfig;
+
+export type Stage2Config = Record<string, Stage2QuestionConfig>;
 
 export type RouterConfig = {
   stage1: Stage1Config;

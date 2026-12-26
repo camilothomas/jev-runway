@@ -82,14 +82,86 @@ describe("Stage 2 Jev client", () => {
 
     const decisions = await client.decide(extraction);
     assert.equal(bodies.length, 3);
-    assert.equal(decisions.bucket.choice, "archive");
-    assert.equal(decisions.second_pass.noul, 0.22);
-    assert.equal(decisions.priority.score, 1.4);
+    assert.equal(decisions.bucket?.type, "choice");
+    assert.equal(
+      decisions.bucket?.type === "choice" ? decisions.bucket.choice : undefined,
+      "archive",
+    );
+    assert.equal(
+      decisions.second_pass?.type === "noul" ? decisions.second_pass.noul : undefined,
+      0.22,
+    );
+    assert.equal(
+      decisions.priority?.type === "score" ? decisions.priority.score : undefined,
+      1.4,
+    );
 
     for (const body of bodies) {
       const state = (body as { state: Record<string, unknown> }).state;
       assert.ok(state.routing_metadata);
       assert.equal("detailed_caption" in state, false);
     }
+  });
+
+  it("runs extra custom questions from config without code changes", async () => {
+    const config = loadConfig();
+    const customStage2 = {
+      ...config.stage2,
+      usable: {
+        type: "noul" as const,
+        instructions: "Is this item usable for the collection?",
+      },
+    };
+    const asked: string[] = [];
+    const fetchImpl: FetchLike = async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        questions: Record<string, { type: string }>;
+        state: Record<string, unknown>;
+      };
+      const questionId = Object.keys(body.questions)[0] ?? "";
+      asked.push(questionId);
+      assert.equal("detailed_caption" in body.state, false);
+      if (questionId === "bucket") {
+        return new Response(
+          JSON.stringify({
+            answers: { bucket: { type: "choice", choice: "feature" } },
+          }),
+          { status: 200 },
+        );
+      }
+      if (questionId === "priority") {
+        return new Response(
+          JSON.stringify({ answers: { priority: { type: "score", score: 3 } } }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          answers: { [questionId]: { type: "noul", noul: 0.8 } },
+        }),
+        { status: 200 },
+      );
+    };
+
+    const client = createJevStage2Client({
+      env: {
+        runpodApiKey: "unused",
+        runpodEndpointId: "unused",
+        vlmModelName: "unused",
+        openrouterApiKey: "test-key",
+        jevModel: "typesafe/jev-1.16",
+      },
+      stage2: customStage2,
+      allowedFields: Object.keys(config.stage1.routing_metadata_fields),
+      fetchImpl,
+    });
+
+    const decisions = await client.decide(extraction);
+    assert.deepEqual(asked, ["bucket", "second_pass", "priority", "usable"]);
+    assert.equal(decisions.usable?.type, "noul");
+    assert.equal(
+      decisions.usable?.type === "noul" ? decisions.usable.noul : undefined,
+      0.8,
+    );
   });
 });

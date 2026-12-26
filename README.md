@@ -24,6 +24,8 @@ Optional local prompt overrides (gitignored):
 cp vlm-router/config.example.json vlm-router/config.local.json
 ```
 
+`config.local.json` can replace `stage1.routing_metadata_fields` and Stage 2 question criteria wholesale, and can add extra Jev `choice`, `noul`, or `score` questions.
+
 ## Run
 
 Dry-run the full pipeline with mocked Stage 1 and Stage 2 responses (no API keys required):

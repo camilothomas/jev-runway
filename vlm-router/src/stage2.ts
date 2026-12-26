@@ -2,12 +2,14 @@ import { assertNoSensitiveStage2Data, toStage2State } from "./sanitize.js";
 import type {
   ChoiceAnswer,
   FetchLike,
+  JevAnswer,
   JevDecisions,
   NoulAnswer,
   RuntimeEnv,
   ScoreAnswer,
   Stage1Extraction,
   Stage2Config,
+  Stage2QuestionConfig,
   Stage2State,
 } from "./types.js";
 
@@ -67,6 +69,27 @@ function asScore(answer: unknown, label: string): ScoreAnswer {
       : {}),
     ...(typeof record.confidence === "number" ? { confidence: record.confidence } : {}),
   };
+}
+
+export function toJevQuestion(question: Stage2QuestionConfig): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    type: question.type,
+    instructions: question.instructions,
+  };
+  if (question.criteria) {
+    payload.criteria = question.criteria;
+  }
+  return payload;
+}
+
+export function parseJevAnswer(
+  question: Stage2QuestionConfig,
+  answer: unknown,
+  label: string,
+): JevAnswer {
+  if (question.type === "choice") return asChoice(answer, label);
+  if (question.type === "noul") return asNoul(answer, label);
+  return asScore(answer, label);
 }
 
 export function buildDecisionsRequest(
@@ -132,45 +155,23 @@ export function createJevStage2Client(options: {
 
   return {
     async decide(extraction: Stage1Extraction): Promise<JevDecisions> {
-      const bucketState = toStage2State(extraction, options.allowedFields);
-      const bucketAnswers = await ask(bucketState, {
-        bucket: {
-          type: "choice",
-          instructions: options.stage2.bucket.instructions,
-          criteria: options.stage2.bucket.criteria,
-        },
-      });
-      const bucket = asChoice(bucketAnswers.bucket, "bucket");
-
-      const secondPassState = toStage2State(extraction, options.allowedFields, {
-        bucket: bucket.choice,
-      });
-      const secondPassQuestion: Record<string, unknown> = {
-        type: "noul",
-        instructions: options.stage2.second_pass.instructions,
-      };
-      if (options.stage2.second_pass.criteria) {
-        secondPassQuestion.criteria = options.stage2.second_pass.criteria;
+      const decisions: JevDecisions = {};
+      for (const [questionId, question] of Object.entries(options.stage2)) {
+        const extras =
+          Object.keys(decisions).length > 0
+            ? { previous_decisions: { ...decisions } }
+            : {};
+        const state = toStage2State(extraction, options.allowedFields, extras);
+        const answers = await ask(state, {
+          [questionId]: toJevQuestion(question),
+        });
+        decisions[questionId] = parseJevAnswer(
+          question,
+          answers[questionId],
+          questionId,
+        );
       }
-      const secondPassAnswers = await ask(secondPassState, {
-        second_pass: secondPassQuestion,
-      });
-      const second_pass = asNoul(secondPassAnswers.second_pass, "second_pass");
-
-      const priorityState = toStage2State(extraction, options.allowedFields, {
-        bucket: bucket.choice,
-        second_pass_probability: second_pass.noul,
-      });
-      const priorityAnswers = await ask(priorityState, {
-        priority: {
-          type: "score",
-          instructions: options.stage2.priority.instructions,
-          criteria: options.stage2.priority.criteria,
-        },
-      });
-      const priority = asScore(priorityAnswers.priority, "priority");
-
-      return { bucket, second_pass, priority };
+      return decisions;
     },
   };
 }
