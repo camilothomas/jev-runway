@@ -1,0 +1,17 @@
+{
+  "name": "jev-runway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first VLM-to-Jev image routing pipeline.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "postinstall": "npm --prefix vlm-router install",
+    "vlm-router": "vlm-router/node_modules/.bin/tsx vlm-router/src/cli.ts",
+    "typecheck": "npm --prefix vlm-router run typecheck",
+    "test": "npm --prefix vlm-router test"
+  },
+  "license": "MIT"
+}
