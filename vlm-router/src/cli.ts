@@ -12,8 +12,8 @@ import {
 } from "./paths.js";
 import { runPipeline } from "./pipeline.js";
 import { createRunPodStage1Client } from "./stage1.js";
-import { createJevStage2Client } from "./stage2.js";
-import type { RuntimeEnv } from "./types.js";
+import { createStage2Client } from "./stage2.js";
+import type { RuntimeEnv, Stage2Provider } from "./types.js";
 
 type CliArgs = {
   inputPath?: string;
@@ -50,7 +50,7 @@ function printHelp(): void {
 
 Two-stage local pipeline:
   1. Extract a caption and routing_metadata with a RunPod vLLM worker
-  2. Route using only routing_metadata via hosted Jev on OpenRouter
+  2. Route with RunPod vLLM logprobs by default, or hosted Jev on OpenRouter
 
 Options:
   --dry-run           Mock Stage 1 and Stage 2; no API keys required
@@ -91,14 +91,17 @@ export function parseArgs(argv: string[]): CliArgs {
   return args;
 }
 
-function readRuntimeEnv(): RuntimeEnv {
-  return {
+export function readRuntimeEnv(provider: Stage2Provider): RuntimeEnv {
+  const env: RuntimeEnv = {
     runpodApiKey: requireEnv("RUNPOD_API_KEY"),
     runpodEndpointId: requireEnv("RUNPOD_ENDPOINT_ID"),
     vlmModelName: requireEnv("VLM_MODEL_NAME"),
-    openrouterApiKey: requireEnv("OPENROUTER_API_KEY"),
     jevModel: optionalEnv("JEV_MODEL", "typesafe/jev-1.16"),
   };
+  if (provider === "openrouter") {
+    env.openrouterApiKey = requireEnv("OPENROUTER_API_KEY");
+  }
+  return env;
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
@@ -122,13 +125,13 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   const clients = args.dryRun
     ? {
         stage1: createMockStage1Client(allowedFields),
-        stage2: createMockStage2Client(allowedFields, config.stage2),
+        stage2: createMockStage2Client(allowedFields, config.stage2.questions),
       }
     : (() => {
-        const env = readRuntimeEnv();
+        const env = readRuntimeEnv(config.stage2.provider);
         return {
           stage1: createRunPodStage1Client({ env, stage1: config.stage1 }),
-          stage2: createJevStage2Client({
+          stage2: createStage2Client({
             env,
             stage2: config.stage2,
             allowedFields,

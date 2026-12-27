@@ -33,6 +33,11 @@
     }
   },
   "stage2": {
+    "provider": "vllm-logprobs",
+    "include_caption": false,
+    "calibration_temperature": 1.0,
+    "shuffle_reads": 1,
+    "execution": "sequential",
     "bucket": {
       "type": "choice",
       "instructions": "Route this catalog item into one processing bucket using only `routing_metadata`.",

@@ -13,6 +13,10 @@ const FORBIDDEN_KEYS = new Set([
   "raw",
 ]);
 
+export type Stage2SanitizeOptions = {
+  allowCaption?: boolean;
+};
+
 function looksLikeImagePayload(value: unknown): boolean {
   if (typeof value !== "string") return false;
   return (
@@ -22,22 +26,26 @@ function looksLikeImagePayload(value: unknown): boolean {
   );
 }
 
-export function assertNoSensitiveStage2Data(value: unknown, path = "state"): void {
+export function assertNoSensitiveStage2Data(
+  value: unknown,
+  path = "state",
+  options: Stage2SanitizeOptions = {},
+): void {
   if (looksLikeImagePayload(value)) {
     throw new Error(`Stage 2 payload contains raw image data at ${path}`);
   }
   if (Array.isArray(value)) {
     value.forEach((item, index) =>
-      assertNoSensitiveStage2Data(item, `${path}[${index}]`),
+      assertNoSensitiveStage2Data(item, `${path}[${index}]`, options),
     );
     return;
   }
   if (typeof value === "object" && value !== null) {
     for (const [key, nested] of Object.entries(value)) {
-      if (FORBIDDEN_KEYS.has(key)) {
+      if (FORBIDDEN_KEYS.has(key) && !(options.allowCaption && key === "detailed_caption")) {
         throw new Error(`Stage 2 payload contains forbidden key ${key} at ${path}`);
       }
-      assertNoSensitiveStage2Data(nested, `${path}.${key}`);
+      assertNoSensitiveStage2Data(nested, `${path}.${key}`, options);
     }
   }
 }
@@ -58,7 +66,8 @@ export function pickRoutingMetadata(
 export function toStage2State(
   extraction: Stage1Extraction,
   allowedFields: string[],
-  extras: Omit<Stage2State, "routing_metadata"> = {},
+  extras: Omit<Stage2State, "routing_metadata" | "detailed_caption"> = {},
+  options: Stage2SanitizeOptions = {},
 ): Stage2State {
   const state: Stage2State = {
     routing_metadata: pickRoutingMetadata(
@@ -67,10 +76,18 @@ export function toStage2State(
     ),
     ...extras,
   };
-  assertNoSensitiveStage2Data(state);
-  const serialized = JSON.stringify(state);
-  if (serialized.includes(extraction.detailed_caption) && extraction.detailed_caption) {
-    throw new Error("Stage 2 payload leaked detailed_caption");
+  if (options.allowCaption) {
+    state.detailed_caption = extraction.detailed_caption;
+  }
+  assertNoSensitiveStage2Data(state, "state", options);
+  if (!options.allowCaption) {
+    const serialized = JSON.stringify(state);
+    if (
+      serialized.includes(extraction.detailed_caption) &&
+      extraction.detailed_caption
+    ) {
+      throw new Error("Stage 2 payload leaked detailed_caption");
+    }
   }
   return state;
 }

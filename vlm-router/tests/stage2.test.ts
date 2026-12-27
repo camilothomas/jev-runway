@@ -75,7 +75,7 @@ describe("Stage 2 Jev client", () => {
         openrouterApiKey: "test-key",
         jevModel: "typesafe/jev-1.16",
       },
-      stage2: config.stage2,
+      stage2: { ...config.stage2, provider: "openrouter" },
       allowedFields: Object.keys(config.stage1.routing_metadata_fields),
       fetchImpl,
     });
@@ -107,9 +107,13 @@ describe("Stage 2 Jev client", () => {
     const config = loadConfig();
     const customStage2 = {
       ...config.stage2,
-      usable: {
-        type: "noul" as const,
-        instructions: "Is this item usable for the collection?",
+      provider: "openrouter" as const,
+      questions: {
+        ...config.stage2.questions,
+        usable: {
+          type: "noul" as const,
+          instructions: "Is this item usable for the collection?",
+        },
       },
     };
     const asked: string[] = [];

@@ -23,7 +23,7 @@ describe("pipeline", () => {
       config,
       clients: {
         stage1: createMockStage1Client(allowed),
-        stage2: createMockStage2Client(allowed, config.stage2, (state) =>
+        stage2: createMockStage2Client(allowed, config.stage2.questions, (state) =>
           seen.push(state),
         ),
       },

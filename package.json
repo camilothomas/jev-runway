@@ -11,6 +11,7 @@
     "postinstall": "npm --prefix vlm-router install",
     "vlm-router": "vlm-router/node_modules/.bin/tsx vlm-router/src/cli.ts",
     "typecheck": "npm --prefix vlm-router run typecheck",
+    "build": "npm --prefix vlm-router run build",
     "test": "npm --prefix vlm-router test"
   },
   "license": "MIT"

@@ -5,7 +5,6 @@ import type {
   JevAnswer,
   JevDecisions,
   Stage1Extraction,
-  Stage2Config,
   Stage2QuestionConfig,
 } from "./types.js";
 
@@ -56,9 +55,11 @@ function mockAnswer(question: Stage2QuestionConfig): JevAnswer {
   };
 }
 
-export function mockDecisions(stage2: Stage2Config): JevDecisions {
+export function mockDecisions(
+  questions: Record<string, Stage2QuestionConfig>,
+): JevDecisions {
   const decisions: JevDecisions = {};
-  for (const [questionId, question] of Object.entries(stage2)) {
+  for (const [questionId, question] of Object.entries(questions)) {
     decisions[questionId] = mockAnswer(question);
   }
   return decisions;
@@ -97,14 +98,14 @@ export function createMockStage1Client(allowedFields: string[]): Stage1Client {
 
 export function createMockStage2Client(
   allowedFields: string[],
-  stage2: Stage2Config,
+  questions: Record<string, Stage2QuestionConfig>,
   onState?: (state: unknown) => void,
 ): Stage2Client {
   return {
     async decide(extraction) {
       const state = toStage2State(extraction, allowedFields);
       onState?.(state);
-      return mockDecisions(stage2);
+      return mockDecisions(questions);
     },
   };
 }

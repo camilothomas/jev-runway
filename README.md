@@ -1,8 +1,8 @@
 # jev-runway
 
-Local-first CLI that catalogs a local image (or a directory of images) with a vision-language model, then routes each item with hosted Jev.
+Local-first CLI that catalogs a local image (or a directory of images) with a vision-language model, then routes each item with a Stage 2 decision engine.
 
-Stage 1 writes a full caption to a local results file. Stage 2 receives only compact `routing_metadata`.
+Stage 1 writes a full caption to a local results file. Stage 2 defaults to a RunPod Serverless vLLM `logprobs` engine and receives compact `routing_metadata`. Hosted OpenRouter Jev remains available as an optional fallback.
 
 ## Setup (macOS)
 
@@ -15,7 +15,8 @@ cd jev-runway
 npm install
 
 cp .env.example .env
-# Edit .env with RUNPOD_API_KEY, RUNPOD_ENDPOINT_ID, VLM_MODEL_NAME, OPENROUTER_API_KEY
+# Edit .env with RUNPOD_API_KEY, RUNPOD_ENDPOINT_ID, and VLM_MODEL_NAME
+# OPENROUTER_API_KEY is required only when STAGE2_PROVIDER=openrouter
 ```
 
 Optional local prompt overrides (gitignored):
@@ -24,7 +25,7 @@ Optional local prompt overrides (gitignored):
 cp vlm-router/config.example.json vlm-router/config.local.json
 ```
 
-`config.local.json` can replace `stage1.routing_metadata_fields` and Stage 2 question criteria wholesale, and can add extra Jev `choice`, `noul`, or `score` questions.
+`config.local.json` can replace `stage1.routing_metadata_fields` and Stage 2 question criteria wholesale, and can add extra `choice`, `noul`, or `score` questions.
 
 ## Run
 
@@ -65,7 +66,8 @@ npm run typecheck
 | `RUNPOD_API_KEY` | RunPod API key |
 | `RUNPOD_ENDPOINT_ID` | Serverless vLLM endpoint ID |
 | `VLM_MODEL_NAME` | Model name served by the worker |
-| `OPENROUTER_API_KEY` | OpenRouter API key |
+| `STAGE2_PROVIDER` | Optional. `vllm-logprobs` (default) or `openrouter` |
+| `OPENROUTER_API_KEY` | Required only for the OpenRouter fallback |
 | `JEV_MODEL` | Optional. Defaults to `typesafe/jev-1.16` |
 
 See `vlm-router/` for the pipeline implementation.

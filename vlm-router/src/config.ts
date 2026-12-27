@@ -9,10 +9,23 @@ import type {
   ScoreQuestionConfig,
   Stage1Config,
   Stage2Config,
+  Stage2Execution,
+  Stage2Provider,
   Stage2QuestionConfig,
 } from "./types.js";
 
 const QUESTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const STAGE2_SETTING_KEYS = new Set([
+  "provider",
+  "include_caption",
+  "calibration_temperature",
+  "shuffle_reads",
+  "execution",
+  "endpoint_id",
+  "base_url",
+  "model",
+  "questions",
+]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -55,16 +68,27 @@ export function mergeConfig(base: unknown, override: unknown): unknown {
   replaceIfProvided(merged, override, "stage1", "routing_metadata_fields");
 
   if (isPlainObject(override.stage2) && isPlainObject(merged.stage2)) {
-    for (const [questionId, question] of Object.entries(override.stage2)) {
-      if (!isPlainObject(question) || !("criteria" in question)) continue;
-      const mergedQuestion = merged.stage2[questionId];
-      if (isPlainObject(mergedQuestion)) {
-        mergedQuestion.criteria = question.criteria;
-      }
+    replaceQuestionCriteria(merged.stage2, override.stage2);
+    if (isPlainObject(override.stage2.questions) && isPlainObject(merged.stage2.questions)) {
+      replaceQuestionCriteria(merged.stage2.questions, override.stage2.questions);
     }
   }
 
   return merged;
+}
+
+function replaceQuestionCriteria(
+  mergedStage2: Record<string, unknown>,
+  overrideStage2: Record<string, unknown>,
+): void {
+  for (const [questionId, question] of Object.entries(overrideStage2)) {
+    if (STAGE2_SETTING_KEYS.has(questionId)) continue;
+    if (!isPlainObject(question) || !("criteria" in question)) continue;
+    const mergedQuestion = mergedStage2[questionId];
+    if (isPlainObject(mergedQuestion)) {
+      mergedQuestion.criteria = question.criteria;
+    }
+  }
 }
 
 function readJsonFile(filePath: string): unknown {
@@ -194,12 +218,45 @@ function validateQuestion(value: unknown, label: string): Stage2QuestionConfig {
   return validateNoul(value, label);
 }
 
+function optionalString(value: unknown, label: string): string | undefined {
+  if (value === undefined) return undefined;
+  return assertString(value, label);
+}
+
+function validateProvider(value: unknown): Stage2Provider {
+  if (value === undefined) return "vllm-logprobs";
+  if (value === "vllm-logprobs" || value === "openrouter") return value;
+  throw new Error('stage2.provider must be "vllm-logprobs" or "openrouter"');
+}
+
+function validateExecution(value: unknown): Stage2Execution {
+  if (value === undefined) return "sequential";
+  if (value === "sequential" || value === "concurrent") return value;
+  throw new Error('stage2.execution must be "sequential" or "concurrent"');
+}
+
+function collectQuestions(stage2: Record<string, unknown>): Record<string, unknown> {
+  const questions: Record<string, unknown> = {};
+  if (isPlainObject(stage2.questions)) {
+    Object.assign(questions, stage2.questions);
+  }
+  for (const [key, value] of Object.entries(stage2)) {
+    if (STAGE2_SETTING_KEYS.has(key)) continue;
+    questions[key] = value;
+  }
+  return questions;
+}
+
 function validateStage2(stage2: unknown): Stage2Config {
-  if (!isPlainObject(stage2) || Object.keys(stage2).length === 0) {
+  if (!isPlainObject(stage2)) {
+    throw new Error("Config is missing stage2");
+  }
+  const rawQuestions = collectQuestions(stage2);
+  if (Object.keys(rawQuestions).length === 0) {
     throw new Error("Config is missing stage2 questions");
   }
-  const questions: Stage2Config = {};
-  for (const [questionId, question] of Object.entries(stage2)) {
+  const questions: Record<string, Stage2QuestionConfig> = {};
+  for (const [questionId, question] of Object.entries(rawQuestions)) {
     if (!QUESTION_ID.test(questionId)) {
       throw new Error(
         `Stage 2 question id ${questionId} must be 1-64 letters, digits, underscores, or hyphens`,
@@ -207,7 +264,56 @@ function validateStage2(stage2: unknown): Stage2Config {
     }
     questions[questionId] = validateQuestion(question, `stage2.${questionId}`);
   }
-  return questions;
+
+  const includeCaption = stage2.include_caption;
+  if (includeCaption !== undefined && typeof includeCaption !== "boolean") {
+    throw new Error("stage2.include_caption must be a boolean");
+  }
+  const calibration =
+    stage2.calibration_temperature === undefined
+      ? 1
+      : assertNumber(stage2.calibration_temperature, "stage2.calibration_temperature");
+  if (calibration <= 0) {
+    throw new Error("stage2.calibration_temperature must be greater than 0");
+  }
+  const shuffleReads =
+    stage2.shuffle_reads === undefined
+      ? 1
+      : assertNumber(stage2.shuffle_reads, "stage2.shuffle_reads");
+  if (!Number.isInteger(shuffleReads) || shuffleReads < 1) {
+    throw new Error("stage2.shuffle_reads must be an integer >= 1");
+  }
+
+  const config: Stage2Config = {
+    provider: validateProvider(stage2.provider),
+    include_caption: includeCaption === true,
+    calibration_temperature: calibration,
+    shuffle_reads: shuffleReads,
+    execution: validateExecution(stage2.execution),
+    questions,
+  };
+  const endpointId = optionalString(stage2.endpoint_id, "stage2.endpoint_id");
+  const baseUrl = optionalString(stage2.base_url, "stage2.base_url");
+  const model = optionalString(stage2.model, "stage2.model");
+  if (endpointId) config.endpoint_id = endpointId;
+  if (baseUrl) config.base_url = baseUrl;
+  if (model) config.model = model;
+  return config;
+}
+
+export function applyStage2EnvOverrides(config: RouterConfig): RouterConfig {
+  const provider = process.env.STAGE2_PROVIDER?.trim();
+  if (!provider) return config;
+  if (provider !== "vllm-logprobs" && provider !== "openrouter") {
+    throw new Error('STAGE2_PROVIDER must be "vllm-logprobs" or "openrouter"');
+  }
+  return {
+    ...config,
+    stage2: {
+      ...config.stage2,
+      provider,
+    },
+  };
 }
 
 export function validateConfig(raw: unknown): RouterConfig {
@@ -232,5 +338,5 @@ export function loadConfig(explicitPath?: string): RouterConfig {
   if (existsSync(localPath)) {
     merged = mergeConfig(example, readJsonFile(localPath));
   }
-  return validateConfig(merged);
+  return applyStage2EnvOverrides(validateConfig(merged));
 }

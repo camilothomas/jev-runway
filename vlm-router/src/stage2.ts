@@ -1,4 +1,5 @@
 import { assertNoSensitiveStage2Data, toStage2State } from "./sanitize.js";
+import { createVllmLogprobsStage2Client } from "./stage2-vllm.js";
 import type {
   ChoiceAnswer,
   FetchLike,
@@ -98,6 +99,9 @@ export function buildDecisionsRequest(
   questions: Record<string, unknown>,
 ) {
   assertNoSensitiveStage2Data(state);
+  if ("detailed_caption" in state) {
+    throw new Error("OpenRouter Stage 2 must never include detailed_caption");
+  }
   return { model, state, questions };
 }
 
@@ -132,6 +136,11 @@ export function createJevStage2Client(options: {
   fetchImpl?: FetchLike;
 }): Stage2Client {
   const fetchImpl = options.fetchImpl ?? fetch;
+  const apiKey = options.env.openrouterApiKey;
+  if (!apiKey) {
+    throw new Error("Missing required environment variable: OPENROUTER_API_KEY");
+  }
+  const openrouterApiKey: string = apiKey;
 
   async function ask(
     state: Stage2State,
@@ -144,7 +153,7 @@ export function createJevStage2Client(options: {
     }
     const result = await postDecisions({
       fetchImpl,
-      apiKey: options.env.openrouterApiKey,
+      apiKey: openrouterApiKey,
       body: payload,
     });
     if (!result.answers) {
@@ -153,25 +162,62 @@ export function createJevStage2Client(options: {
     return result.answers;
   }
 
+  async function decideQuestion(
+    extraction: Stage1Extraction,
+    questionId: string,
+    question: Stage2QuestionConfig,
+    previous: JevDecisions,
+  ): Promise<JevAnswer> {
+    const extras =
+      Object.keys(previous).length > 0 ? { previous_decisions: { ...previous } } : {};
+    const state = toStage2State(extraction, options.allowedFields, extras, {
+      allowCaption: false,
+    });
+    const answers = await ask(state, {
+      [questionId]: toJevQuestion(question),
+    });
+    return parseJevAnswer(question, answers[questionId], questionId);
+  }
+
   return {
     async decide(extraction: Stage1Extraction): Promise<JevDecisions> {
+      const entries = Object.entries(options.stage2.questions);
+      if (options.stage2.execution === "concurrent") {
+        const decisions: JevDecisions = {};
+        const answers = await Promise.all(
+          entries.map(async ([questionId, question]) => {
+            const answer = await decideQuestion(extraction, questionId, question, {});
+            return [questionId, answer] as const;
+          }),
+        );
+        for (const [questionId, answer] of answers) {
+          decisions[questionId] = answer;
+        }
+        return decisions;
+      }
+
       const decisions: JevDecisions = {};
-      for (const [questionId, question] of Object.entries(options.stage2)) {
-        const extras =
-          Object.keys(decisions).length > 0
-            ? { previous_decisions: { ...decisions } }
-            : {};
-        const state = toStage2State(extraction, options.allowedFields, extras);
-        const answers = await ask(state, {
-          [questionId]: toJevQuestion(question),
-        });
-        decisions[questionId] = parseJevAnswer(
-          question,
-          answers[questionId],
+      for (const [questionId, question] of entries) {
+        decisions[questionId] = await decideQuestion(
+          extraction,
           questionId,
+          question,
+          decisions,
         );
       }
       return decisions;
     },
   };
+}
+
+export function createStage2Client(options: {
+  env: RuntimeEnv;
+  stage2: Stage2Config;
+  allowedFields: string[];
+  fetchImpl?: FetchLike;
+}): Stage2Client {
+  if (options.stage2.provider === "openrouter") {
+    return createJevStage2Client(options);
+  }
+  return createVllmLogprobsStage2Client(options);
 }

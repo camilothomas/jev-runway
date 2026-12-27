@@ -25,6 +25,7 @@ export type JevAnswer = ChoiceAnswer | NoulAnswer | ScoreAnswer;
 
 export type Stage2State = {
   routing_metadata: RoutingMetadata;
+  detailed_caption?: string;
   previous_decisions?: Record<string, JevAnswer>;
 };
 
@@ -95,7 +96,21 @@ export type Stage2QuestionConfig =
   | NoulQuestionConfig
   | ScoreQuestionConfig;
 
-export type Stage2Config = Record<string, Stage2QuestionConfig>;
+export type Stage2Provider = "vllm-logprobs" | "openrouter";
+
+export type Stage2Execution = "sequential" | "concurrent";
+
+export type Stage2Config = {
+  provider: Stage2Provider;
+  include_caption: boolean;
+  calibration_temperature: number;
+  shuffle_reads: number;
+  execution: Stage2Execution;
+  endpoint_id?: string;
+  base_url?: string;
+  model?: string;
+  questions: Record<string, Stage2QuestionConfig>;
+};
 
 export type RouterConfig = {
   stage1: Stage1Config;
@@ -106,7 +121,7 @@ export type RuntimeEnv = {
   runpodApiKey: string;
   runpodEndpointId: string;
   vlmModelName: string;
-  openrouterApiKey: string;
+  openrouterApiKey?: string;
   jevModel: string;
 };
 

@@ -24,18 +24,22 @@ describe("config", () => {
       "tags",
       "quality_notes",
     ]);
-    assert.deepEqual(Object.keys(config.stage2), [
+    assert.equal(config.stage2.provider, "vllm-logprobs");
+    assert.equal(config.stage2.include_caption, false);
+    assert.deepEqual(Object.keys(config.stage2.questions), [
       "bucket",
       "second_pass",
       "priority",
     ]);
-    assert.equal(config.stage2.bucket?.type, "choice");
-    assert.deepEqual(Object.keys(config.stage2.bucket?.type === "choice" ? config.stage2.bucket.criteria : {}), [
-      "archive",
-      "feature",
-      "review",
-      "skip",
-    ]);
+    assert.equal(config.stage2.questions.bucket?.type, "choice");
+    assert.deepEqual(
+      Object.keys(
+        config.stage2.questions.bucket?.type === "choice"
+          ? config.stage2.questions.bucket.criteria
+          : {},
+      ),
+      ["archive", "feature", "review", "skip"],
+    );
   });
 
   it("lets a local override replace prompts and choices", () => {
@@ -55,8 +59,8 @@ describe("config", () => {
     const config = loadConfig(overridePath);
     assert.equal(config.stage1.system_prompt, "Local catalog prompt.");
     assert.equal(
-      config.stage2.bucket?.type === "choice"
-        ? config.stage2.bucket.criteria.archive
+      config.stage2.questions.bucket?.type === "choice"
+        ? config.stage2.questions.bucket.criteria.archive
         : undefined,
       "Store it.",
     );
@@ -77,11 +81,12 @@ describe("config", () => {
       "tags",
       "quality_notes",
     ]);
-    assert.deepEqual(Object.keys(config.stage2), [
+    assert.deepEqual(Object.keys(config.stage2.questions), [
       "bucket",
       "second_pass",
       "priority",
     ]);
+    assert.equal(config.stage2.provider, "vllm-logprobs");
   });
 
   it("replaces routing_metadata_fields wholesale instead of merging default keys", () => {
@@ -120,23 +125,26 @@ describe("config", () => {
       },
     });
     const config = loadConfig(overridePath);
-    assert.equal(config.stage2.bucket?.type, "choice");
-    if (config.stage2.bucket?.type === "choice") {
-      assert.deepEqual(Object.keys(config.stage2.bucket.criteria), ["keep", "drop"]);
-      assert.equal("archive" in config.stage2.bucket.criteria, false);
+    assert.equal(config.stage2.questions.bucket?.type, "choice");
+    if (config.stage2.questions.bucket?.type === "choice") {
+      assert.deepEqual(Object.keys(config.stage2.questions.bucket.criteria), [
+        "keep",
+        "drop",
+      ]);
+      assert.equal("archive" in config.stage2.questions.bucket.criteria, false);
       assert.equal(
-        config.stage2.bucket.instructions.includes("processing bucket"),
+        config.stage2.questions.bucket.instructions.includes("processing bucket"),
         true,
       );
     }
-    assert.equal(config.stage2.second_pass?.type, "noul");
-    if (config.stage2.second_pass?.type === "noul") {
-      assert.deepEqual(config.stage2.second_pass.criteria, {
+    assert.equal(config.stage2.questions.second_pass?.type, "noul");
+    if (config.stage2.questions.second_pass?.type === "noul") {
+      assert.deepEqual(config.stage2.questions.second_pass.criteria, {
         true: "Needs another catalog pass.",
         false: "Current extraction is enough.",
       });
     }
-    assert.equal(config.stage2.priority?.type, "score");
+    assert.equal(config.stage2.questions.priority?.type, "score");
   });
 
   it("adds custom Stage 2 questions and can override the default three", () => {
@@ -179,7 +187,7 @@ describe("config", () => {
       },
     });
     const config = loadConfig(overridePath);
-    assert.deepEqual(Object.keys(config.stage2), [
+    assert.deepEqual(Object.keys(config.stage2.questions), [
       "bucket",
       "second_pass",
       "priority",
@@ -187,14 +195,20 @@ describe("config", () => {
       "collection",
       "sharpness",
     ]);
-    assert.equal(config.stage2.bucket?.type, "choice");
-    if (config.stage2.bucket?.type === "choice") {
-      assert.equal(config.stage2.bucket.instructions, "Choose a local bucket.");
-      assert.deepEqual(Object.keys(config.stage2.bucket.criteria), ["hold", "publish"]);
+    assert.equal(config.stage2.questions.bucket?.type, "choice");
+    if (config.stage2.questions.bucket?.type === "choice") {
+      assert.equal(
+        config.stage2.questions.bucket.instructions,
+        "Choose a local bucket.",
+      );
+      assert.deepEqual(Object.keys(config.stage2.questions.bucket.criteria), [
+        "hold",
+        "publish",
+      ]);
     }
-    assert.equal(config.stage2.usable?.type, "noul");
-    assert.equal(config.stage2.collection?.type, "choice");
-    assert.equal(config.stage2.sharpness?.type, "score");
+    assert.equal(config.stage2.questions.usable?.type, "noul");
+    assert.equal(config.stage2.questions.collection?.type, "choice");
+    assert.equal(config.stage2.questions.sharpness?.type, "score");
   });
 
   it("deep-merges nested objects", () => {
