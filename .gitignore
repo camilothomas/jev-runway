@@ -1,0 +1,36 @@
+# Secrets and local environment
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+
+# Local prompt/config overrides
+*.local.json
+
+# Pipeline output
+output/
+vlm-router/output/
+
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+
+# Generated / temp files
+tmp/
+temp/
+*.log
+.DS_Store
+coverage/
+.nyc_output/
+.cache/
+
+# Editor
+.idea/
+.vscode/
+*.swp
