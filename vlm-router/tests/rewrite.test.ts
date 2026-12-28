@@ -194,6 +194,38 @@ describe("rewrite pipeline", () => {
     }
   });
 
+  it("includes Stage 2 criteria descriptions in the rewrite prompt", async () => {
+    const inputPath = writeJsonl([
+      sampleRecord({
+        source: "keep.png",
+        decisions: {
+          bucket: { type: "choice", choice: "feature" },
+          second_pass: { type: "noul", noul: 0.8 },
+          priority: {
+            type: "score",
+            score: 2.1,
+            probabilities: { "0": 0.1, "1": 0.2, "2": 0.6, "3": 0.1 },
+          },
+        },
+      }),
+    ]);
+    const outputPath = path.join(path.dirname(inputPath), "criteria.rewritten.jsonl");
+    let seen = "";
+    await runRewrite({
+      inputPath,
+      outputPath,
+      config: loadConfig(),
+      client: {
+        async rewrite(userContent) {
+          seen = userContent;
+          return "rewritten catalog prompt";
+        },
+      },
+    });
+    assert.match(seen, /Strong candidate for featured or highlighted placement/);
+    assert.match(seen, /"label": "feature"/);
+  });
+
   it("refuses to overwrite the input JSONL", async () => {
     const inputPath = writeJsonl([sampleRecord()]);
     await assert.rejects(

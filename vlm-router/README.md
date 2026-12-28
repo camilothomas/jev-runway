@@ -6,6 +6,10 @@ Two-stage local CLI, plus a standalone Stage 3 rewriter:
 2. Stage 2 answers configured `choice`, `noul`, and `score` questions.
 3. Stage 3 (`vlm-rewrite`) rewrites each matching `detailed_caption` into a target prompt.
 
+## Batch runs
+
+`vlm-router` appends each image record as soon as it finishes. Use `--resume` to continue an existing `--output` JSONL: successful records are skipped by resolved image path or filename, and records with an `error` field are retried. `--limit <n>` caps how many images a run processes after resume filtering. Transient Stage 1 RunPod failures and timeouts are retried once; a remaining per-image error is written to the JSONL and the rest of the batch continues. Each completed image prints a progress line such as `[3/10] image.jpg — 18.4s`.
+
 ## Stage 2 providers
 
 Default provider: `vllm-logprobs`.
@@ -38,6 +42,7 @@ Optional fallback: set `stage2.provider` or `STAGE2_PROVIDER` to `openrouter`.
 - Optional `stage3.filter` skips records whose Stage 2 winners are outside the allowed labels
 - Optional `stage3.ladders` and `stage3.bumps` shift or override ordered labels before rewriting when the named Stage 2 decision is present
 - Optional `stage3.preserve_fields` passes selected Stage 2 winners through as traits to keep intact
+- Target and preserved attributes include the matching `stage2.questions[questionId].criteria` description when one is available, so the rewriter sees what each label means
 - `--dry-run` needs no API keys and writes mock rewritten records
 
 ```bash

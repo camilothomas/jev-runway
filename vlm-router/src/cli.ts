@@ -20,6 +20,8 @@ type CliArgs = {
   outputPath: string;
   configPath?: string;
   dryRun: boolean;
+  resume: boolean;
+  limit?: number;
   help: boolean;
 };
 
@@ -56,6 +58,8 @@ Options:
   --dry-run           Mock Stage 1 and Stage 2; no API keys required
   --output <path>     JSONL output path (default: output/results.jsonl)
   --config <path>     Optional local config override
+  --resume            Skip images that already have a successful JSONL record
+  --limit <n>         Process at most n images after resume filtering
   --help              Show this help
 `);
 }
@@ -64,6 +68,7 @@ export function parseArgs(argv: string[]): CliArgs {
   const args: CliArgs = {
     outputPath: DEFAULT_OUTPUT_PATH,
     dryRun: false,
+    resume: false,
     help: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -72,6 +77,8 @@ export function parseArgs(argv: string[]): CliArgs {
       args.help = true;
     } else if (token === "--dry-run") {
       args.dryRun = true;
+    } else if (token === "--resume") {
+      args.resume = true;
     } else if (token === "--output") {
       const value = argv[++i];
       if (!value) throw new Error("--output requires a path");
@@ -80,6 +87,14 @@ export function parseArgs(argv: string[]): CliArgs {
       const value = argv[++i];
       if (!value) throw new Error("--config requires a path");
       args.configPath = resolveExistingPath(value);
+    } else if (token === "--limit") {
+      const value = argv[++i];
+      if (!value) throw new Error("--limit requires a number");
+      const parsed = Number(value);
+      if (!Number.isInteger(parsed) || parsed < 1) {
+        throw new Error("--limit must be an integer >= 1");
+      }
+      args.limit = parsed;
     } else if (token?.startsWith("-")) {
       throw new Error(`Unknown option: ${token}`);
     } else if (!args.inputPath && token) {
@@ -157,11 +172,16 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     outputPath: args.outputPath,
     config,
     clients,
+    resume: args.resume,
+    ...(args.limit !== undefined ? { limit: args.limit } : {}),
   });
 
-  console.log(
-    `${args.dryRun ? "Dry-run wrote" : "Wrote"} ${records.length} record(s) to ${args.outputPath}`,
-  );
+  const failed = records.filter((record) => record.error).length;
+  const wrote = records.length - failed;
+  const summary =
+    `${args.dryRun ? "Dry-run wrote" : "Wrote"} ${records.length} record(s) to ${args.outputPath}` +
+    (failed > 0 ? ` (${wrote} succeeded, ${failed} failed)` : "");
+  console.log(summary);
   return 0;
 }
 
