@@ -43,6 +43,14 @@ npm run vlm-router -- ./photos/example.jpg
 npm run vlm-router -- ./photos
 ```
 
+Each finished image is appended to the JSONL immediately. For large batches, resume unfinished work and cap a run:
+
+```bash
+npm run vlm-router -- --resume --limit 10 --output output/results.jsonl ./photos
+```
+
+`--resume` skips images that already have a successful record, matched by resolved path or filename, and retries records that contain an `error` field. `--limit` applies after that filtering.
+
 From the package directory:
 
 ```bash

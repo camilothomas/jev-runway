@@ -150,6 +150,7 @@ async function rewriteOne(
     detailedCaption: record.detailed_caption,
     routingMetadata: record.routing_metadata,
     plan,
+    stage2Questions: config.stage2.questions,
   });
   if (userContent.includes("data:image/") || userContent.includes("image_url")) {
     throw new Error("Stage 3 rewrite prompt must be text-only");

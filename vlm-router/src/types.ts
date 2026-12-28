@@ -53,9 +53,11 @@ export type JevDecisions = Record<string, JevAnswer>;
 
 export type PipelineRecord = {
   source: string;
+  source_path?: string;
   detailed_caption: string;
   routing_metadata: RoutingMetadata;
   decisions: JevDecisions;
+  error?: string;
 };
 
 export type EncodedImage = {

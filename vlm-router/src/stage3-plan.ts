@@ -1,4 +1,8 @@
-import type { JevDecisions, Stage3Config } from "./types.js";
+import type {
+  JevDecisions,
+  Stage2QuestionConfig,
+  Stage3Config,
+} from "./types.js";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -159,11 +163,46 @@ export function planRewrite(
   };
 }
 
+export function lookupCriteriaDescription(
+  question: Stage2QuestionConfig | undefined,
+  label: string,
+): string | undefined {
+  if (!question) return undefined;
+  if (question.type === "choice") {
+    const description = question.criteria[label];
+    return description && description.trim() !== "" ? description : undefined;
+  }
+  if (question.type === "noul") {
+    if (label === "true") return question.criteria?.true;
+    if (label === "false") return question.criteria?.false;
+    return undefined;
+  }
+  const index = Number(label);
+  if (Number.isInteger(index) && index >= 0 && index < question.criteria.length) {
+    return question.criteria[index];
+  }
+  const matched = question.criteria.find((description) => description === label);
+  return matched;
+}
+
+export function enrichAttributesWithCriteria(
+  attributes: Record<string, string>,
+  questions: Record<string, Stage2QuestionConfig> | undefined,
+): Record<string, string | { label: string; description: string }> {
+  const enriched: Record<string, string | { label: string; description: string }> = {};
+  for (const [questionId, label] of Object.entries(attributes)) {
+    const description = lookupCriteriaDescription(questions?.[questionId], label);
+    enriched[questionId] = description ? { label, description } : label;
+  }
+  return enriched;
+}
+
 export function buildRewriteUserContent(options: {
   stage3: Stage3Config;
   detailedCaption: string;
   routingMetadata?: unknown;
   plan: RewritePlan;
+  stage2Questions?: Record<string, Stage2QuestionConfig>;
 }): string {
   const sections = [
     options.stage3.user_prompt,
@@ -182,14 +221,28 @@ export function buildRewriteUserContent(options: {
     sections.push(
       "",
       "target_attributes:",
-      JSON.stringify(options.plan.target_attributes, null, 2),
+      JSON.stringify(
+        enrichAttributesWithCriteria(
+          options.plan.target_attributes,
+          options.stage2Questions,
+        ),
+        null,
+        2,
+      ),
     );
   }
   if (Object.keys(options.plan.preserved_attributes).length > 0) {
     sections.push(
       "",
       "preserved_attributes:",
-      JSON.stringify(options.plan.preserved_attributes, null, 2),
+      JSON.stringify(
+        enrichAttributesWithCriteria(
+          options.plan.preserved_attributes,
+          options.stage2Questions,
+        ),
+        null,
+        2,
+      ),
     );
   }
   sections.push("", "Return only the rewritten prompt text.");

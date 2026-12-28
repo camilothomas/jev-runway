@@ -5,6 +5,8 @@ import {
   applyBump,
   buildRewriteUserContent,
   clampIndex,
+  enrichAttributesWithCriteria,
+  lookupCriteriaDescription,
   matchFilter,
   planRewrite,
   winnerLabel,
@@ -131,5 +133,53 @@ describe("stage3 planning", () => {
     });
     assert.equal(withoutMetadata.includes("routing_metadata"), false);
     assert.equal(withoutMetadata.includes("data:image/"), false);
+  });
+
+  it("looks up choice, noul, and score criteria descriptions", () => {
+    const questions = loadConfig().stage2.questions;
+    assert.equal(
+      lookupCriteriaDescription(questions.bucket, "feature"),
+      "Strong candidate for featured or highlighted placement.",
+    );
+    assert.equal(
+      lookupCriteriaDescription(questions.second_pass, "true"),
+      "Quality notes, framing, or the assigned bucket indicate another pass is useful.",
+    );
+    assert.equal(
+      lookupCriteriaDescription(questions.priority, "2"),
+      "Normal priority.",
+    );
+    assert.equal(lookupCriteriaDescription(questions.bucket, "missing"), undefined);
+  });
+
+  it("enriches Stage 3 target and preserved attributes with criteria descriptions", () => {
+    const config = loadConfig();
+    const prompt = buildRewriteUserContent({
+      stage3: stage3({ include_routing_metadata: false }),
+      detailedCaption: "A studio catalog still life.",
+      plan: {
+        skipped: false,
+        target_attributes: { bucket: "feature", priority: "4" },
+        preserved_attributes: { second_pass: "true" },
+      },
+      stage2Questions: config.stage2.questions,
+    });
+
+    assert.match(prompt, /"label": "feature"/);
+    assert.match(prompt, /Strong candidate for featured or highlighted placement/);
+    assert.match(prompt, /"label": "4"/);
+    assert.match(prompt, /Highest priority; handle first/);
+    assert.match(prompt, /"label": "true"/);
+    assert.match(
+      prompt,
+      /Quality notes, framing, or the assigned bucket indicate another pass is useful/,
+    );
+    assert.equal(prompt.includes("data:image/"), false);
+
+    const bare = enrichAttributesWithCriteria(
+      { priority_tier: "high" },
+      config.stage2.questions,
+    );
+    assert.deepEqual(bare, { priority_tier: "high" });
   });
 });
