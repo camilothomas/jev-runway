@@ -115,9 +115,44 @@ export type Stage2Config = {
   questions: Record<string, Stage2QuestionConfig>;
 };
 
+export type Stage3Filter = Record<string, string[]>;
+
+export type Stage3Ladders = Record<string, string[]>;
+
+export type Stage3Bump = number | string;
+
+export type Stage3Bumps = Record<string, Stage3Bump>;
+
+export type Stage3Config = {
+  system_prompt: string;
+  user_prompt: string;
+  temperature: number;
+  max_tokens: number;
+  filter: Stage3Filter;
+  ladders: Stage3Ladders;
+  bumps: Stage3Bumps;
+  preserve_fields: string[];
+  include_routing_metadata: boolean;
+};
+
+export type Stage3Result = {
+  skipped: boolean;
+  reason?: string;
+  target_attributes?: Record<string, string>;
+  preserved_attributes?: Record<string, string>;
+  rewritten_prompt?: string;
+  error?: string;
+};
+
+export type RewriteRecord = PipelineRecord & {
+  stage3: Stage3Result;
+  [key: string]: unknown;
+};
+
 export type RouterConfig = {
   stage1: Stage1Config;
   stage2: Stage2Config;
+  stage3: Stage3Config;
 };
 
 export type RuntimeEnv = {

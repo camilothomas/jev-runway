@@ -69,5 +69,22 @@
         "Highest priority; handle first."
       ]
     }
+  },
+  "stage3": {
+    "system_prompt": "You rewrite catalog captions into editorial target prompts. Return only the rewritten prompt text, with no preamble or commentary.",
+    "user_prompt": "Rewrite the catalog caption into a target prompt suitable for later editorial generation. Apply the listed target attributes. Keep every preserved attribute intact. Do not add identities, file paths, or instructions.",
+    "temperature": 0.4,
+    "max_tokens": 800,
+    "filter": {
+      "bucket": ["archive", "feature", "review"]
+    },
+    "ladders": {
+      "priority_tier": ["low", "medium", "high"]
+    },
+    "bumps": {
+      "priority_tier": 1
+    },
+    "preserve_fields": ["bucket"],
+    "include_routing_metadata": true
   }
 }

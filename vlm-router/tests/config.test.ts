@@ -31,6 +31,13 @@ describe("config", () => {
       "second_pass",
       "priority",
     ]);
+    assert.equal(config.stage3.temperature, 0.4);
+    assert.equal(config.stage3.max_tokens, 800);
+    assert.equal(config.stage3.include_routing_metadata, true);
+    assert.deepEqual(config.stage3.filter.bucket, ["archive", "feature", "review"]);
+    assert.deepEqual(config.stage3.ladders.priority_tier, ["low", "medium", "high"]);
+    assert.equal(config.stage3.bumps.priority_tier, 1);
+    assert.deepEqual(config.stage3.preserve_fields, ["bucket"]);
     assert.equal(config.stage2.questions.bucket?.type, "choice");
     assert.deepEqual(
       Object.keys(
