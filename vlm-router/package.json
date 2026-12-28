@@ -2,16 +2,18 @@
   "name": "vlm-router",
   "version": "0.1.0",
   "private": true,
-  "description": "Two-stage local CLI: VLM extraction on RunPod, then Jev routing on OpenRouter.",
+  "description": "Local CLI for catalog extraction, routing, and text-only prompt rewriting.",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "bin": {
-    "vlm-router": "./src/cli.ts"
+    "vlm-router": "./src/cli.ts",
+    "vlm-rewrite": "./src/rewrite-cli.ts"
   },
   "scripts": {
     "start": "tsx src/cli.ts",
+    "rewrite": "tsx src/rewrite-cli.ts",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts"

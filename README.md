@@ -1,8 +1,8 @@
 # jev-runway
 
-Local-first CLI that catalogs a local image (or a directory of images) with a vision-language model, then routes each item with a Stage 2 decision engine.
+Local-first CLI that catalogs a local image (or a directory of images) with a vision-language model, then routes each item with a Stage 2 decision engine. A standalone Stage 3 rewriter can turn finished JSONL captions into editorial target prompts.
 
-Stage 1 writes a full caption to a local results file. Stage 2 defaults to a RunPod Serverless vLLM `logprobs` engine and receives compact `routing_metadata`. OpenJev and hosted OpenRouter Jev remain available as optional providers.
+Stage 1 writes a full caption to a local results file. Stage 2 defaults to a RunPod Serverless vLLM `logprobs` engine and receives compact `routing_metadata`. OpenJev and hosted OpenRouter Jev remain available as optional providers. Stage 3 reuses the same RunPod endpoint in text-only mode.
 
 ## Setup (macOS)
 
@@ -26,7 +26,7 @@ Optional local prompt overrides (gitignored):
 cp vlm-router/config.example.json vlm-router/config.local.json
 ```
 
-`config.local.json` can replace `stage1.routing_metadata_fields` and Stage 2 question criteria wholesale, and can add extra `choice`, `noul`, or `score` questions.
+`config.local.json` can replace `stage1.routing_metadata_fields` and Stage 2 question criteria wholesale, and can add extra `choice`, `noul`, or `score` questions. It can also override the `stage3` rewrite prompts, filter, ladders, bumps, and preserved fields.
 
 ## Run
 
@@ -53,6 +53,15 @@ npm start -- ../photos
 
 Results are written to `output/results.jsonl`.
 
+Rewrite a finished Stage 1+2 JSONL file into editorial target prompts:
+
+```bash
+npm run vlm-rewrite -- --dry-run output/results.jsonl
+npm run vlm-rewrite -- output/results.jsonl --output output/results.rewritten.jsonl
+```
+
+`--dry-run` needs no API keys. The default output path is `<name>.rewritten.jsonl` beside the input file, so the source JSONL is left unchanged. Records that miss the optional `stage3.filter` are skipped without calling RunPod.
+
 ## Tests
 
 ```bash
@@ -65,7 +74,7 @@ npm run typecheck
 | Variable | Purpose |
 | --- | --- |
 | `RUNPOD_API_KEY` | RunPod API key |
-| `RUNPOD_ENDPOINT_ID` | Serverless vLLM endpoint ID |
+| `RUNPOD_ENDPOINT_ID` | Serverless vLLM endpoint ID used by Stage 1, default Stage 2, and Stage 3 |
 | `VLM_MODEL_NAME` | Model name served by the worker |
 | `STAGE2_PROVIDER` | Optional. `vllm-logprobs` (default), `openjev`, or `openrouter` |
 | `OPENJEV_ENDPOINT_ID` | Required only for the OpenJev provider |

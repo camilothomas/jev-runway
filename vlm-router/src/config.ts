@@ -12,6 +12,11 @@ import type {
   Stage2Execution,
   Stage2Provider,
   Stage2QuestionConfig,
+  Stage3Bump,
+  Stage3Bumps,
+  Stage3Config,
+  Stage3Filter,
+  Stage3Ladders,
 } from "./types.js";
 
 const QUESTION_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -69,6 +74,10 @@ export function mergeConfig(base: unknown, override: unknown): unknown {
   }
 
   replaceIfProvided(merged, override, "stage1", "routing_metadata_fields");
+  replaceIfProvided(merged, override, "stage3", "filter");
+  replaceIfProvided(merged, override, "stage3", "ladders");
+  replaceIfProvided(merged, override, "stage3", "bumps");
+  replaceIfProvided(merged, override, "stage3", "preserve_fields");
 
   if (isPlainObject(override.stage2) && isPlainObject(merged.stage2)) {
     replaceQuestionCriteria(merged.stage2, override.stage2);
@@ -348,6 +357,142 @@ export function applyStage2EnvOverrides(config: RouterConfig): RouterConfig {
   };
 }
 
+function assertQuestionId(value: string, label: string): string {
+  if (!QUESTION_ID.test(value)) {
+    throw new Error(
+      `${label} must be 1-64 letters, digits, underscores, or hyphens`,
+    );
+  }
+  return value;
+}
+
+function validateStringList(value: unknown, label: string): string[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`Config field ${label} must be a non-empty array of strings`);
+  }
+  return value.map((item, index) => assertString(item, `${label}[${index}]`));
+}
+
+function validateFilter(value: unknown): Stage3Filter {
+  if (value === undefined) return {};
+  if (!isPlainObject(value)) {
+    throw new Error("stage3.filter must be an object");
+  }
+  const filter: Stage3Filter = {};
+  for (const [questionId, allowed] of Object.entries(value)) {
+    assertQuestionId(questionId, `stage3.filter.${questionId}`);
+    if (typeof allowed === "string") {
+      filter[questionId] = [assertString(allowed, `stage3.filter.${questionId}`)];
+      continue;
+    }
+    filter[questionId] = validateStringList(allowed, `stage3.filter.${questionId}`);
+  }
+  return filter;
+}
+
+function validateLadders(value: unknown): Stage3Ladders {
+  if (value === undefined) return {};
+  if (!isPlainObject(value)) {
+    throw new Error("stage3.ladders must be an object");
+  }
+  const ladders: Stage3Ladders = {};
+  for (const [questionId, tiers] of Object.entries(value)) {
+    assertQuestionId(questionId, `stage3.ladders.${questionId}`);
+    const parsed = validateStringList(tiers, `stage3.ladders.${questionId}`);
+    if (new Set(parsed).size !== parsed.length) {
+      throw new Error(`stage3.ladders.${questionId} must not contain duplicate tiers`);
+    }
+    ladders[questionId] = parsed;
+  }
+  return ladders;
+}
+
+function parseBump(value: unknown, label: string): Stage3Bump {
+  if (typeof value === "number") {
+    if (!Number.isInteger(value)) {
+      throw new Error(`Config field ${label} must be a signed integer or a string override`);
+    }
+    return value;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed === "") {
+      throw new Error(`Config field ${label} must be a signed integer or a string override`);
+    }
+    if (/^[+-]?\d+$/.test(trimmed)) {
+      return Number(trimmed);
+    }
+    return trimmed;
+  }
+  throw new Error(`Config field ${label} must be a signed integer or a string override`);
+}
+
+function validateBumps(value: unknown, ladders: Stage3Ladders): Stage3Bumps {
+  if (value === undefined) return {};
+  if (!isPlainObject(value)) {
+    throw new Error("stage3.bumps must be an object");
+  }
+  const bumps: Stage3Bumps = {};
+  for (const [questionId, bump] of Object.entries(value)) {
+    assertQuestionId(questionId, `stage3.bumps.${questionId}`);
+    const parsed = parseBump(bump, `stage3.bumps.${questionId}`);
+    if (typeof parsed === "number" && !(questionId in ladders)) {
+      throw new Error(
+        `stage3.bumps.${questionId} is a step shift but stage3.ladders.${questionId} is missing`,
+      );
+    }
+    bumps[questionId] = parsed;
+  }
+  return bumps;
+}
+
+function validatePreserveFields(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw new Error("stage3.preserve_fields must be an array of Stage 2 question IDs");
+  }
+  return value.map((item, index) => {
+    const questionId = assertString(item, `stage3.preserve_fields[${index}]`);
+    return assertQuestionId(questionId, `stage3.preserve_fields[${index}]`);
+  });
+}
+
+function validateStage3(stage3: unknown): Stage3Config {
+  if (!isPlainObject(stage3)) {
+    throw new Error("Config is missing stage3");
+  }
+  const temperature =
+    stage3.temperature === undefined
+      ? 0.4
+      : assertNumber(stage3.temperature, "stage3.temperature");
+  const maxTokens =
+    stage3.max_tokens === undefined
+      ? 800
+      : assertNumber(stage3.max_tokens, "stage3.max_tokens");
+  if (!Number.isInteger(maxTokens) || maxTokens < 1) {
+    throw new Error("stage3.max_tokens must be an integer >= 1");
+  }
+  const includeRoutingMetadata = stage3.include_routing_metadata;
+  if (
+    includeRoutingMetadata !== undefined &&
+    typeof includeRoutingMetadata !== "boolean"
+  ) {
+    throw new Error("stage3.include_routing_metadata must be a boolean");
+  }
+  const ladders = validateLadders(stage3.ladders);
+  return {
+    system_prompt: assertString(stage3.system_prompt, "stage3.system_prompt"),
+    user_prompt: assertString(stage3.user_prompt, "stage3.user_prompt"),
+    temperature,
+    max_tokens: maxTokens,
+    filter: validateFilter(stage3.filter),
+    ladders,
+    bumps: validateBumps(stage3.bumps, ladders),
+    preserve_fields: validatePreserveFields(stage3.preserve_fields),
+    include_routing_metadata: includeRoutingMetadata !== false,
+  };
+}
+
 export function validateConfig(raw: unknown): RouterConfig {
   if (!isPlainObject(raw)) {
     throw new Error("Config must be a JSON object");
@@ -355,6 +500,7 @@ export function validateConfig(raw: unknown): RouterConfig {
   return {
     stage1: validateStage1(raw.stage1),
     stage2: validateStage2(raw.stage2),
+    stage3: validateStage3(raw.stage3),
   };
 }
 
