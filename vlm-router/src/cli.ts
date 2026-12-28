@@ -50,7 +50,7 @@ function printHelp(): void {
 
 Two-stage local pipeline:
   1. Extract a caption and routing_metadata with a RunPod vLLM worker
-  2. Route with RunPod vLLM logprobs by default, or hosted Jev on OpenRouter
+  2. Route with RunPod vLLM logprobs by default, OpenJev, or hosted Jev on OpenRouter
 
 Options:
   --dry-run           Mock Stage 1 and Stage 2; no API keys required
@@ -91,7 +91,10 @@ export function parseArgs(argv: string[]): CliArgs {
   return args;
 }
 
-export function readRuntimeEnv(provider: Stage2Provider): RuntimeEnv {
+export function readRuntimeEnv(
+  provider: Stage2Provider,
+  stage2?: { endpoint_id?: string; openjev_endpoint_id?: string },
+): RuntimeEnv {
   const env: RuntimeEnv = {
     runpodApiKey: requireEnv("RUNPOD_API_KEY"),
     runpodEndpointId: requireEnv("RUNPOD_ENDPOINT_ID"),
@@ -100,6 +103,16 @@ export function readRuntimeEnv(provider: Stage2Provider): RuntimeEnv {
   };
   if (provider === "openrouter") {
     env.openrouterApiKey = requireEnv("OPENROUTER_API_KEY");
+  }
+  if (provider === "openjev") {
+    const endpointId =
+      stage2?.openjev_endpoint_id ||
+      stage2?.endpoint_id ||
+      process.env.OPENJEV_ENDPOINT_ID?.trim();
+    if (!endpointId) {
+      throw new Error("Missing required environment variable: OPENJEV_ENDPOINT_ID");
+    }
+    env.openjevEndpointId = endpointId;
   }
   return env;
 }
@@ -128,7 +141,7 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         stage2: createMockStage2Client(allowedFields, config.stage2.questions),
       }
     : (() => {
-        const env = readRuntimeEnv(config.stage2.provider);
+        const env = readRuntimeEnv(config.stage2.provider, config.stage2);
         return {
           stage1: createRunPodStage1Client({ env, stage1: config.stage1 }),
           stage2: createStage2Client({

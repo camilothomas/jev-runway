@@ -22,8 +22,11 @@ const STAGE2_SETTING_KEYS = new Set([
   "shuffle_reads",
   "execution",
   "endpoint_id",
+  "openjev_endpoint_id",
   "base_url",
   "model",
+  "openjev_repeat",
+  "openjev_temperature",
   "questions",
 ]);
 
@@ -225,8 +228,12 @@ function optionalString(value: unknown, label: string): string | undefined {
 
 function validateProvider(value: unknown): Stage2Provider {
   if (value === undefined) return "vllm-logprobs";
-  if (value === "vllm-logprobs" || value === "openrouter") return value;
-  throw new Error('stage2.provider must be "vllm-logprobs" or "openrouter"');
+  if (value === "vllm-logprobs" || value === "openjev" || value === "openrouter") {
+    return value;
+  }
+  throw new Error(
+    'stage2.provider must be "vllm-logprobs", "openjev", or "openrouter"',
+  );
 }
 
 function validateExecution(value: unknown): Stage2Execution {
@@ -284,18 +291,37 @@ function validateStage2(stage2: unknown): Stage2Config {
     throw new Error("stage2.shuffle_reads must be an integer >= 1");
   }
 
+  const openjevRepeat = stage2.openjev_repeat;
+  if (openjevRepeat !== undefined && typeof openjevRepeat !== "boolean") {
+    throw new Error("stage2.openjev_repeat must be a boolean");
+  }
+  const openjevTemperature =
+    stage2.openjev_temperature === undefined
+      ? 0.85
+      : assertNumber(stage2.openjev_temperature, "stage2.openjev_temperature");
+  if (openjevTemperature <= 0) {
+    throw new Error("stage2.openjev_temperature must be greater than 0");
+  }
+
   const config: Stage2Config = {
     provider: validateProvider(stage2.provider),
     include_caption: includeCaption === true,
     calibration_temperature: calibration,
     shuffle_reads: shuffleReads,
     execution: validateExecution(stage2.execution),
+    openjev_repeat: openjevRepeat !== false,
+    openjev_temperature: openjevTemperature,
     questions,
   };
   const endpointId = optionalString(stage2.endpoint_id, "stage2.endpoint_id");
+  const openjevEndpointId = optionalString(
+    stage2.openjev_endpoint_id,
+    "stage2.openjev_endpoint_id",
+  );
   const baseUrl = optionalString(stage2.base_url, "stage2.base_url");
   const model = optionalString(stage2.model, "stage2.model");
   if (endpointId) config.endpoint_id = endpointId;
+  if (openjevEndpointId) config.openjev_endpoint_id = openjevEndpointId;
   if (baseUrl) config.base_url = baseUrl;
   if (model) config.model = model;
   return config;
@@ -304,8 +330,14 @@ function validateStage2(stage2: unknown): Stage2Config {
 export function applyStage2EnvOverrides(config: RouterConfig): RouterConfig {
   const provider = process.env.STAGE2_PROVIDER?.trim();
   if (!provider) return config;
-  if (provider !== "vllm-logprobs" && provider !== "openrouter") {
-    throw new Error('STAGE2_PROVIDER must be "vllm-logprobs" or "openrouter"');
+  if (
+    provider !== "vllm-logprobs" &&
+    provider !== "openjev" &&
+    provider !== "openrouter"
+  ) {
+    throw new Error(
+      'STAGE2_PROVIDER must be "vllm-logprobs", "openjev", or "openrouter"',
+    );
   }
   return {
     ...config,

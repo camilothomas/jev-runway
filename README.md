@@ -2,7 +2,7 @@
 
 Local-first CLI that catalogs a local image (or a directory of images) with a vision-language model, then routes each item with a Stage 2 decision engine.
 
-Stage 1 writes a full caption to a local results file. Stage 2 defaults to a RunPod Serverless vLLM `logprobs` engine and receives compact `routing_metadata`. Hosted OpenRouter Jev remains available as an optional fallback.
+Stage 1 writes a full caption to a local results file. Stage 2 defaults to a RunPod Serverless vLLM `logprobs` engine and receives compact `routing_metadata`. OpenJev and hosted OpenRouter Jev remain available as optional providers.
 
 ## Setup (macOS)
 
@@ -16,6 +16,7 @@ npm install
 
 cp .env.example .env
 # Edit .env with RUNPOD_API_KEY, RUNPOD_ENDPOINT_ID, and VLM_MODEL_NAME
+# OPENJEV_ENDPOINT_ID is required only when STAGE2_PROVIDER=openjev
 # OPENROUTER_API_KEY is required only when STAGE2_PROVIDER=openrouter
 ```
 
@@ -66,7 +67,8 @@ npm run typecheck
 | `RUNPOD_API_KEY` | RunPod API key |
 | `RUNPOD_ENDPOINT_ID` | Serverless vLLM endpoint ID |
 | `VLM_MODEL_NAME` | Model name served by the worker |
-| `STAGE2_PROVIDER` | Optional. `vllm-logprobs` (default) or `openrouter` |
+| `STAGE2_PROVIDER` | Optional. `vllm-logprobs` (default), `openjev`, or `openrouter` |
+| `OPENJEV_ENDPOINT_ID` | Required only for the OpenJev provider |
 | `OPENROUTER_API_KEY` | Required only for the OpenRouter fallback |
 | `JEV_MODEL` | Optional. Defaults to `typesafe/jev-1.16` |
 

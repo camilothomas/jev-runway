@@ -9,10 +9,19 @@ Two-stage local CLI:
 
 Default provider: `vllm-logprobs`.
 
+- Reuses the Stage 1 RunPod endpoint unless `stage2.endpoint_id`, `stage2.base_url`, or `stage2.model` override it
 - Calls `https://api.runpod.ai/v2/<endpoint_id>/openai/v1/chat/completions`
-- Uses `RUNPOD_ENDPOINT_ID` and `RUNPOD_API_KEY` unless `stage2.endpoint_id`, `stage2.base_url`, or `stage2.model` override them
 - Scores options from single-token `logprobs` (`max_tokens: 1`, `temperature: 0`, `top_logprobs: 20`)
 - Optional `stage2.include_caption` can add `detailed_caption` to self-hosted Stage 2 state
+
+Optional OpenJev provider: set `stage2.provider` or `STAGE2_PROVIDER` to `openjev`.
+
+- Uses `stage2.openjev_endpoint_id`, `stage2.endpoint_id`, or `OPENJEV_ENDPOINT_ID`
+- Authenticates with `RUNPOD_API_KEY`
+- Defaults `model` to `qwen`
+- Uses the OpenJev 1.1 letter-readout prompt, targeted token-id logprobs, and calibration (`openjev_temperature` default `0.85`)
+- `OPENROUTER_API_KEY` is not required
+- `include_caption` is allowed
 
 Optional fallback: set `stage2.provider` or `STAGE2_PROVIDER` to `openrouter`.
 

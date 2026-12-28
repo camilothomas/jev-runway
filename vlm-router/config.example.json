@@ -38,6 +38,8 @@
     "calibration_temperature": 1.0,
     "shuffle_reads": 1,
     "execution": "sequential",
+    "openjev_repeat": true,
+    "openjev_temperature": 0.85,
     "bucket": {
       "type": "choice",
       "instructions": "Route this catalog item into one processing bucket using only `routing_metadata`.",

@@ -1,4 +1,5 @@
 import { assertNoSensitiveStage2Data, toStage2State } from "./sanitize.js";
+import { createOpenJevStage2Client } from "./stage2-openjev.js";
 import { createVllmLogprobsStage2Client } from "./stage2-vllm.js";
 import type {
   ChoiceAnswer,
@@ -218,6 +219,9 @@ export function createStage2Client(options: {
 }): Stage2Client {
   if (options.stage2.provider === "openrouter") {
     return createJevStage2Client(options);
+  }
+  if (options.stage2.provider === "openjev") {
+    return createOpenJevStage2Client(options);
   }
   return createVllmLogprobsStage2Client(options);
 }

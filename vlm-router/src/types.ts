@@ -96,7 +96,7 @@ export type Stage2QuestionConfig =
   | NoulQuestionConfig
   | ScoreQuestionConfig;
 
-export type Stage2Provider = "vllm-logprobs" | "openrouter";
+export type Stage2Provider = "vllm-logprobs" | "openjev" | "openrouter";
 
 export type Stage2Execution = "sequential" | "concurrent";
 
@@ -107,8 +107,11 @@ export type Stage2Config = {
   shuffle_reads: number;
   execution: Stage2Execution;
   endpoint_id?: string;
+  openjev_endpoint_id?: string;
   base_url?: string;
   model?: string;
+  openjev_repeat: boolean;
+  openjev_temperature: number;
   questions: Record<string, Stage2QuestionConfig>;
 };
 
@@ -122,6 +125,7 @@ export type RuntimeEnv = {
   runpodEndpointId: string;
   vlmModelName: string;
   openrouterApiKey?: string;
+  openjevEndpointId?: string;
   jevModel: string;
 };
 
